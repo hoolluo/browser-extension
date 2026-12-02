@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "AssetFlow",
+  "version": "1.1.0",
+  "description": "AssetFlow · 静态资源本地路径与 CDN 链接生成器",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "AssetFlow",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage", "clipboardWrite"],
+  "host_permissions": ["https://erp.astroai-in.com/*"]
+}
