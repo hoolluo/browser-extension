@@ -1,5 +1,5 @@
 :root {
-  --bg: #eef0f4;
+  --bg: #ffffff;
   --card: #ffffff;
   --ink: #16181c;
   --ink-2: #3c4047;
@@ -11,7 +11,7 @@
   --green: #1a9c55;
   --radius-card: 20px;
   --radius: 10px;
-  --shadow-card: 0 16px 36px rgba(23, 26, 35, 0.1), 0 2px 6px rgba(23, 26, 35, 0.04);
+  --shadow-card: 0 8px 24px rgba(23, 26, 35, 0.08), 0 2px 6px rgba(23, 26, 35, 0.03);
   --shadow-sheet: 0 28px 64px rgba(17, 20, 28, 0.3);
   --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Microsoft YaHei", monospace;
@@ -25,6 +25,7 @@ html,
 body {
   margin: 0;
   padding: 0;
+  background: transparent;
 }
 
 body {
@@ -32,7 +33,6 @@ body {
   font-family: var(--font);
   font-size: 13px;
   color: var(--ink);
-  background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -49,9 +49,21 @@ svg {
 
 /* ---------- 主卡片 ---------- */
 .page {
-  padding: 12px;
+  padding: 0;
   max-height: 600px;
   overflow-y: auto;
+}
+
+.page::-webkit-scrollbar {
+  width: 8px;
+  background: transparent;
+}
+
+.page::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-clip: content-box;
+  background-color: #d6d9df;
 }
 
 .page::-webkit-scrollbar,
@@ -75,7 +87,6 @@ textarea::-webkit-scrollbar-thumb {
 
 .card {
   padding: 18px 18px 20px;
-  border-radius: var(--radius-card);
   background: var(--card);
   box-shadow: var(--shadow-card);
 }
