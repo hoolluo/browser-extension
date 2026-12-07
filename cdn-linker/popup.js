@@ -126,21 +126,40 @@ const BUILTIN_PRESETS = [
     id: 'icomoon',
     name: 'Icomoon',
     short: 'Icomoon',
-    desc: 'PC / MB / Home 三套图标字体',
+    desc: 'PC / MB / ERP 三套完整图标包',
     icon: 'font',
+    nonVersioned: [
+      'source/public/pc/assets/icomoon/',
+      'source/public/mb/assets/icomoon/',
+    ],
     text: [
+      'source/public/pc/assets/icomoon/demo.html',
+      'source/public/pc/assets/icomoon/selection.json',
+      'source/public/pc/assets/icomoon/style.css',
+      'source/public/pc/assets/icomoon/demo-files/demo.css',
+      'source/public/pc/assets/icomoon/demo-files/demo.js',
       'source/public/pc/assets/icomoon/fonts/icomoon.eot',
       'source/public/pc/assets/icomoon/fonts/icomoon.svg',
       'source/public/pc/assets/icomoon/fonts/icomoon.ttf',
       'source/public/pc/assets/icomoon/fonts/icomoon.woff',
+      'source/public/mb/assets/icomoon/demo.html',
+      'source/public/mb/assets/icomoon/selection.json',
+      'source/public/mb/assets/icomoon/style.css',
+      'source/public/mb/assets/icomoon/demo-files/demo.css',
+      'source/public/mb/assets/icomoon/demo-files/demo.js',
       'source/public/mb/assets/icomoon/fonts/icomoon.eot',
       'source/public/mb/assets/icomoon/fonts/icomoon.svg',
       'source/public/mb/assets/icomoon/fonts/icomoon.ttf',
       'source/public/mb/assets/icomoon/fonts/icomoon.woff',
-      'erp/source/home/icomoon/fonts/icomoon.eot',
-      'erp/source/home/icomoon/fonts/icomoon.svg',
-      'erp/source/home/icomoon/fonts/icomoon.ttf',
-      'erp/source/home/icomoon/fonts/icomoon.woff',
+      'erp/source/assets/icomoon/demo.html',
+      'erp/source/assets/icomoon/selection.json',
+      'erp/source/assets/icomoon/style.css',
+      'erp/source/assets/icomoon/demo-files/demo.css',
+      'erp/source/assets/icomoon/demo-files/demo.js',
+      'erp/source/assets/icomoon/fonts/icomoon.eot',
+      'erp/source/assets/icomoon/fonts/icomoon.svg',
+      'erp/source/assets/icomoon/fonts/icomoon.ttf',
+      'erp/source/assets/icomoon/fonts/icomoon.woff',
     ].join('\n'),
   },
 ];
@@ -187,6 +206,7 @@ const state = {
   settings: { ...DEFAULT_SETTINGS },
   result: null,
   activePanel: 'local',
+  nonVersionedPrefixes: [],
   selectedPresets: new Set(),
   settingsDraft: { ...DEFAULT_SETTINGS },
   customInitial: '',
@@ -472,6 +492,7 @@ function applyPresetToPaths(preset, { appendIfManual }) {
       ? appendLines(current, normalizeLines(preset.text))
       : preset.text;
   }
+  state.nonVersionedPrefixes = preset.nonVersioned ? [...preset.nonVersioned] : [];
   afterPathsChange();
 }
 
@@ -724,6 +745,7 @@ async function resetAllData() {
   state.settings = { ...DEFAULT_SETTINGS };
   state.settingsDraft = { ...DEFAULT_SETTINGS };
   state.result = null;
+  state.nonVersionedPrefixes = [];
 
   els.version.value = '';
   els.cdn.value = DEFAULT_CDN;
@@ -806,13 +828,23 @@ async function generate() {
 
   const base = cdnRaw.replace(/\/+$/, '');
   const cdnList = localPaths.map((path) => base + path);
-  const versioned = version ? cdnList.map((url) => `${url}?${version}`) : [];
+  const versioned = version
+    ? cdnList
+        .map((url, i) => {
+          const path = localPaths[i];
+          const bare = path.replace(/^\/+/, '');
+          if (state.nonVersionedPrefixes.some((p) => bare.startsWith(p))) return null;
+          return `${url}?${version}`;
+        })
+        .filter(Boolean)
+    : [];
 
   state.result = {
     section1: localPaths.join('\n'),
     section2: [cdnList.join('\n'), versioned.join('\n')].filter(Boolean).join('\n\n'),
     localCount: localPaths.length,
-    cdnCount: cdnList.length + versioned.length,
+    cdnCount: cdnList.length,
+    versionedCount: versioned.length,
   };
 
   els.cdn.value = base;
@@ -821,8 +853,11 @@ async function generate() {
 
   els.results.hidden = false;
   els.countLocal.textContent = `${state.result.localCount} 条`;
-  els.countCdn.textContent = `${state.result.cdnCount} 条`;
-  els.statusText.textContent = `生成完成 · ${state.result.localCount} 条路径 / ${state.result.cdnCount} 条链接`;
+  const cdnLabel = state.result.versionedCount
+    ? `${cdnList.length} / ${state.result.versionedCount} 带版本`
+    : `${cdnList.length} 条`;
+  els.countCdn.textContent = cdnLabel;
+  els.statusText.textContent = `生成完成 · ${state.result.localCount} 条路径 / ${cdnList.length} 条链接${versioned.length ? ` / ${versioned.length} 带版本` : ''}`;
   switchPanel('local');
 
   if (state.settings.autoCopy) {
@@ -848,6 +883,8 @@ function switchPanel(panel) {
 
 function afterPathsChange() {
   highlightChips();
+  const matched = presetForText(els.paths.value);
+  state.nonVersionedPrefixes = matched && matched.nonVersioned ? [...matched.nonVersioned] : [];
 }
 
 /* ---------- 事件绑定 ---------- */
