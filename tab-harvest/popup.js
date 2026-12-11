@@ -93,7 +93,7 @@ const VIEW = { MAIN: 'main', PROGRESS: 'progress', RESULT: 'result', PICKER: 'pi
 let results = [];
 let running = false;
 let cancelled = false;
-let scope = 'all';
+let scope = 'selected';
 let windowsData = [];
 let currentWindowId = null;
 let currentSelector = null;
@@ -259,7 +259,7 @@ function updateCountLine() {
     return;
   }
   if (scope === 'selected') {
-    const count = (win.tabs || []).filter((tab) => tab.highlighted).length;
+    const count = (win.tabs || []).filter((tab) => tab.highlighted || tab.active).length;
     els.tabCountLine.textContent = `${prefix} · 已选中 ${count} 个标签页`;
     return;
   }
@@ -511,7 +511,7 @@ async function extractFromTabs() {
   }
 
   let tabs = await chrome.tabs.query({ windowId: win.id });
-  if (scope === 'selected') tabs = tabs.filter((tab) => tab.highlighted);
+  if (scope === 'selected') tabs = tabs.filter((tab) => tab.highlighted || tab.active);
 
   const skipped = tabs.length;
   const targets = tabs.filter((tab) => tab.id != null && isExtractable(tab.url));
@@ -687,16 +687,43 @@ async function copyAll() {
   }
 }
 
-function downloadAll() {
+async function downloadAll() {
   if (!results.length) return;
+  const base = sanitizeFilename(await currentPageName()) || 'page-texts';
   const blob = new Blob([buildPlainText()], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `page-texts-${timestamp()}.txt`;
+  link.download = `${base}-${timestamp()}.txt`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   setStatus('done', '已开始下载 .txt 文件');
+}
+
+// 取当前页面的标题（无标题时退回域名），用于生成下载文件名
+async function currentPageName() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab) {
+      if (tab.title) return tab.title;
+      if (tab.url) return new URL(tab.url).hostname.replace(/^www\./, '');
+    }
+  } catch {
+    // ignore
+  }
+  return results[0]?.title || '';
+}
+
+// 清理文件名：去掉非法字符、空格与大写字母
+function sanitizeFilename(name) {
+  return String(name || '')
+    .replace(/[\\/:*?"<>|\r\n\t]/g, ' ')
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[.\s-]+|[.\s-]+$/g, '')
+    .slice(0, 60)
+    .replace(/[.\s-]+$/, '');
 }
 
 function clearAll() {
@@ -1179,6 +1206,7 @@ newEls.selectorCloseBtn?.addEventListener('click', () => {
     enhanceAllSelects();
     await loadAutoScroll();
     await loadWindows();
+    setScope(scope);
     await checkPickerResult();
   } catch (err) {
     setStatus('error', `初始化失败：${err.message}`);
