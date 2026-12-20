@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Tab Link 批量提取与打开</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <h1>链接批量提取与打开</h1>
+    </header>
+
+    <section class="selectors">
+      <div class="field">
+        <label for="windowSelect">① 选择浏览器窗口</label>
+        <select id="windowSelect"></select>
+      </div>
+      <div class="field">
+        <label for="tabSelect">② 选择标签页</label>
+        <div class="tab-row">
+          <select id="tabSelect"></select>
+          <button id="fetchBtn" class="btn btn-primary" type="button">获取链接</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <select id="linkTypeSelect" class="link-type-select" title="选择要提取/显示的链接类型">
+        <option value="view" selected>仅详情页</option>
+        <option value="magnet">仅磁力/种子</option>
+        <option value="all">全部链接</option>
+      </select>
+      <input id="filterInput" type="text" placeholder="过滤链接（支持文本包含匹配）…" autocomplete="off">
+      <div class="toolbar-right">
+        <label class="check-item"><input type="checkbox" id="selectAll" checked> 全选</label>
+        <button id="copyBtn" class="btn" type="button">一键复制</button>
+        <button id="clearCacheBtn" class="btn btn-ghost" type="button" title="清除已打开链接的缓存记录">清除记录</button>
+      </div>
+    </section>
+
+    <section class="links-wrap">
+      <ul id="linkList" class="link-list"></ul>
+      <div id="emptyHint" class="empty-hint">点击「获取链接」以提取当前所选标签页中的链接</div>
+    </section>
+
+    <footer class="app-footer">
+      <div id="status" class="status">就绪</div>
+      <div class="actions">
+        <button id="openNewWindowBtn" class="btn btn-primary" type="button">新窗口打开全部</button>
+        <button id="openCurrentWindowBtn" class="btn btn-primary" type="button">当前窗口打开全部</button>
+      </div>
+      <div class="tip">已打开过的链接将自动跳过（记录保留 1 天）</div>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

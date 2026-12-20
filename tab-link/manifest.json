@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Tab Link 批量提取与打开",
+  "version": "1.0.0",
+  "description": "选择浏览器窗口与标签页，提取页面中的链接，一键复制或批量打开；已打开过的链接（缓存 1 天）自动跳过。",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Tab Link 批量提取与打开"
+  }
+}
