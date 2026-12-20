@@ -2,58 +2,168 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <title>Tab Link 批量提取与打开</title>
+  <title>链接批量提取与打开</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="app">
-    <header class="app-header">
-      <h1>链接批量提取与打开</h1>
-    </header>
+<div class="app">
 
-    <section class="selectors">
-      <div class="field">
-        <label for="windowSelect">① 选择浏览器窗口</label>
-        <select id="windowSelect"></select>
+  <!-- 头部 -->
+  <header class="header">
+    <div class="header-deco" aria-hidden="true">
+      <svg width="320" height="170" viewBox="0 0 320 170" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M110 24C168 12 236 34 300 78" stroke="#BFDBFE" stroke-width="30" stroke-linecap="round" opacity="0.6"/>
+        <path d="M140 60C198 48 256 70 312 108" stroke="#93C5FD" stroke-width="22" stroke-linecap="round" opacity="0.5"/>
+        <path d="M86 118C146 106 202 126 256 150" stroke="#FCD34D" stroke-width="14" stroke-linecap="round" opacity="0.55"/>
+      </svg>
+    </div>
+    <div class="header-main">
+      <div class="logo" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
       </div>
-      <div class="field">
-        <label for="tabSelect">② 选择标签页</label>
-        <div class="tab-row">
-          <select id="tabSelect"></select>
-          <button id="fetchBtn" class="btn btn-primary" type="button">获取链接</button>
+      <div class="header-text">
+        <div class="header-title">链接批量提取与打开</div>
+        <div class="header-sub">快速获取当前页面的所有链接</div>
+      </div>
+    </div>
+    <div class="gear-wrap">
+      <button class="icon-btn" id="gearBtn" title="更多" type="button" aria-label="更多">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      </button>
+      <div id="gearMenu" class="gear-menu" hidden>
+        <button id="tagFetchBtn" class="menu-item" type="button">按标签提取链接…</button>
+        <div class="menu-note">已打开记录保留 1 天</div>
+        <button id="clearCacheBtn" class="menu-item" type="button">清除已打开记录</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 选择区 -->
+  <section class="card selectors">
+    <div class="field">
+      <div class="step"><span class="step-badge">1</span><span class="step-label">选择浏览器窗口</span></div>
+      <div class="dropdown" id="windowDropdown">
+        <button class="dropdown-trigger" type="button">
+          <span class="dd-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          </span>
+          <span class="dd-value" id="windowValue">加载中…</span>
+          <span class="dd-chevron">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="dropdown-panel" id="windowPanel"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="step"><span class="step-badge">2</span><span class="step-label">选择标签页</span></div>
+      <div class="tab-row">
+        <div class="dropdown" id="tabDropdown">
+          <button class="dropdown-trigger" type="button">
+            <span class="dd-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M7 4v5"/></svg>
+            </span>
+            <span class="dd-value" id="tabValue">—</span>
+            <span class="dd-chevron">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </span>
+          </button>
+          <div class="dropdown-panel" id="tabPanel"></div>
         </div>
+        <button id="fetchBtn" class="btn btn-accent btn-fetch" type="button">
+          <span class="btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+          获取全部链接
+        </button>
       </div>
-    </section>
+      <button id="tagBtn" class="btn btn-outline tag-fetch-btn" type="button">
+        <span class="btn-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.2" fill="currentColor" stroke="none"/></svg></span>
+        按标签提取链接…
+      </button>
+    </div>
 
-    <section class="toolbar">
-      <select id="linkTypeSelect" class="link-type-select" title="选择要提取/显示的链接类型">
-        <option value="view" selected>仅详情页</option>
-        <option value="magnet">仅磁力/种子</option>
-        <option value="all">全部链接</option>
-      </select>
-      <input id="filterInput" type="text" placeholder="过滤链接（支持文本包含匹配）…" autocomplete="off">
-      <div class="toolbar-right">
-        <label class="check-item"><input type="checkbox" id="selectAll" checked> 全选</label>
-        <button id="copyBtn" class="btn" type="button">一键复制</button>
-        <button id="clearCacheBtn" class="btn btn-ghost" type="button" title="清除已打开链接的缓存记录">清除记录</button>
+  </section>
+
+  <!-- 结果区 -->
+  <section class="card result" id="resultSection">
+    <div class="result-head">
+      <div class="result-title">
+        <span class="result-title-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </span>
+        <span>共找到 </span><span class="rc-num"><span id="resultCount">0</span> 个</span><span> 链接</span>
       </div>
-    </section>
+      <div class="result-actions">
+        <label class="check">
+          <input type="checkbox" id="selectAll" checked>
+          <span class="box">
+            <svg class="ic-check" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            <svg class="ic-dash" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M5 12h14"/></svg>
+          </span>
+          <span>全选</span>
+        </label>
+        <span class="divider"></span>
+        <button id="copyBtn" class="btn btn-soft" type="button">
+          <span class="btn-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
+          一键复制
+        </button>
+      </div>
+    </div>
 
-    <section class="links-wrap">
+    <div class="result-tools">
+      <div class="search-row">
+        <span class="search-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+        <input id="filterInput" type="text" placeholder="过滤链接（匹配链接或标题）…" autocomplete="off">
+      </div>
+      <div class="tools-right">
+        <select id="linkTypeSelect" class="type-select" title="链接类型">
+          <option value="view" selected>仅详情页</option>
+          <option value="magnet">仅磁力/种子</option>
+          <option value="all">全部链接</option>
+        </select>
+        <button id="expandBtn" class="btn btn-text" type="button">
+          <span id="expandLabel">收起</span>
+          <span class="btn-chevron"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="links-wrap">
       <ul id="linkList" class="link-list"></ul>
-      <div id="emptyHint" class="empty-hint">点击「获取链接」以提取当前所选标签页中的链接</div>
-    </section>
-
-    <footer class="app-footer">
-      <div id="status" class="status">就绪</div>
-      <div class="actions">
-        <button id="openNewWindowBtn" class="btn btn-primary" type="button">新窗口打开全部</button>
-        <button id="openCurrentWindowBtn" class="btn btn-primary" type="button">当前窗口打开全部</button>
+      <div id="emptyHint" class="empty-hint">
+        <div class="empty-title" id="emptyTitle">还没有提取链接</div>
+        <div class="empty-sub" id="emptySub">选择窗口与标签页后，点击「获取全部链接」开始；或用「按标签提取」限定范围</div>
       </div>
-      <div class="tip">已打开过的链接将自动跳过（记录保留 1 天）</div>
-    </footer>
-  </div>
+    </div>
+  </section>
 
-  <script src="popup.js"></script>
+  <!-- 底部操作 -->
+  <footer class="footer" id="footer">
+    <button id="openNewWindowBtn" class="btn btn-outline footer-btn" type="button">
+      <span class="btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8M8 12h8"/></svg></span>
+      新窗口打开全部
+    </button>
+    <button id="openCurrentWindowBtn" class="btn btn-primary footer-btn" type="button">
+      <span class="btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8M8 12h8"/></svg></span>
+      当前窗口打开全部
+    </button>
+  </footer>
+
+</div>
+<!-- 按标签提取弹层 -->
+<div id="tagModal" class="modal" hidden>
+  <div class="modal-mask" data-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="tagModalTitle">
+    <div class="modal-title" id="tagModalTitle">按指定标签提取链接</div>
+    <div class="modal-desc">粘贴不完整的 HTML 标签片段，插件会匹配<strong>开标签包含该片段</strong>的元素，并提取该元素及其内部所有链接。例如 <code>&lt;div class="list"&gt;</code> 或 <code>class="movie-list"</code>。留空则取页面全部链接。</div>
+    <input id="tagModalInput" type="text" class="modal-input" autocomplete="off"
+      placeholder='如 &lt;div class="list"&gt; 或 class="movie-list"'>
+    <div class="modal-actions">
+      <button id="tagModalCancel" class="btn btn-text" type="button">取消</button>
+      <button id="tagModalOk" class="btn btn-primary" type="button">提取</button>
+    </div>
+  </div>
+</div>
+<script src="popup.js"></script>
 </body>
 </html>
