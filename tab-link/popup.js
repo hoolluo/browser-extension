@@ -14,8 +14,7 @@ const state = {
   matched: 0,           // 匹配到的标签数量（指定标签模式下）
   tagUsed: false,       // 本次提取是否使用了标签限定
   checked: new Set(),   // 被勾选的 href
-  opened: {},           // 已打开缓存 { href: timestamp }
-  expandAll: true       // 链接 URL 是否展开显示（默认展开，对齐设计图）
+  opened: {}            // 已打开缓存 { href: timestamp }
 };
 
 // ============ SVG 图标 ============
@@ -25,9 +24,9 @@ const ICON_PATHS = {
   folder: '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
-  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>',
   success: '<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
 };
 
@@ -48,27 +47,17 @@ document.addEventListener('DOMContentLoaded', init);
 async function init() {
   setupDropdowns();
   bindEvents();
-  applyExpandState();
   await ensureOpenedCache();
   await loadWindows();
-  renderLinks(); // 初始空态：隐藏结果区，更新计数
+  renderLinks(); // 初始空态
 }
 
 function bindEvents() {
   document.getElementById('fetchBtn').addEventListener('click', () => fetchLinks());
-  document.getElementById('tagBtn').addEventListener('click', openTagModal);
-  document.getElementById('filterInput').addEventListener('input', renderLinks);
-  document.getElementById('linkTypeSelect').addEventListener('change', () => { renderLinks(); updateFetchedBanner(); });
   document.getElementById('selectAll').addEventListener('change', onSelectAll);
   document.getElementById('copyBtn').addEventListener('click', copyAll);
   document.getElementById('openNewWindowBtn').addEventListener('click', () => openAll(true));
   document.getElementById('openCurrentWindowBtn').addEventListener('click', () => openAll(false));
-  document.getElementById('clearCacheBtn').addEventListener('click', clearCache);
-
-  document.getElementById('expandBtn').addEventListener('click', () => {
-    state.expandAll = !state.expandAll;
-    applyExpandState();
-  });
 
   // 齿轮菜单
   const gear = document.getElementById('gearBtn');
@@ -82,8 +71,8 @@ function bindEvents() {
     if (!e.target.closest('.gear-wrap')) menu.hidden = true;
   });
 
-  // 按标签提取：齿轮菜单入口 + 模态框
-  document.getElementById('tagFetchBtn').addEventListener('click', e => {
+  // 自定义规则（齿轮菜单入口 + 模态框）
+  document.getElementById('customRuleBtn').addEventListener('click', e => {
     e.stopPropagation();
     menu.hidden = true;
     openTagModal();
@@ -95,15 +84,32 @@ function bindEvents() {
     if (e.key === 'Enter') { e.preventDefault(); confirmTagFetch(); }
     else if (e.key === 'Escape') { e.preventDefault(); closeTagModal(); }
   });
+
+  // 关于插件
+  document.getElementById('aboutBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    menu.hidden = true;
+    openAboutModal();
+  });
+  document.getElementById('aboutClose').addEventListener('click', closeAboutModal);
+  document.querySelector('#aboutModal .modal-mask').addEventListener('click', closeAboutModal);
+  document.getElementById('clearCacheBtn').addEventListener('click', clearCache);
 }
 
-function applyExpandState() {
-  document.getElementById('linkList').classList.toggle('expanded', state.expandAll);
-  document.getElementById('expandBtn').classList.toggle('is-expanded', state.expandAll);
-  document.getElementById('expandLabel').textContent = state.expandAll ? '收起' : '展开全部';
+// ============ 关于插件 ============
+function openAboutModal() {
+  let manifest = {};
+  try { manifest = chrome.runtime.getManifest(); } catch (e) { /* ignore */ }
+  document.getElementById('aboutName').textContent = manifest.name || '—';
+  document.getElementById('aboutVersion').textContent = manifest.version || '—';
+  document.getElementById('aboutDesc').textContent = manifest.description || '—';
+  document.getElementById('aboutModal').hidden = false;
+}
+function closeAboutModal() {
+  document.getElementById('aboutModal').hidden = true;
 }
 
-// ============ 按标签提取（模态框） ============
+// ============ 自定义规则（模态框） ============
 function openTagModal() {
   const m = document.getElementById('tagModal');
   m.hidden = false;
@@ -158,7 +164,6 @@ async function loadWindows() {
     const wins = await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] });
     state.windows = wins || [];
 
-    // 用 getLastFocused 可靠获取打开弹窗前的当前窗口
     let currentId = null;
     try {
       const lastFocused = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
@@ -261,13 +266,6 @@ function resetLinks() {
   renderLinks();
 }
 
-// ============ 布局 ============
-// 结果区与底部操作栏始终可见（结构对齐设计稿），无需显隐切换
-function updateLayout() {}
-
-// 提取结果由列表头「共找到 N 个链接」与 Toast 反馈，不再使用横幅
-function updateFetchedBanner() {}
-
 // ============ 提取链接 ============
 // 该函数会被注入到目标页面中执行（运行在页面上下文，必须自包含）
 // tagFragment 为空时提取页面全部链接；不为空时只提取「匹配该标签片段的元素」内部及其自身的链接
@@ -302,7 +300,6 @@ function extractLinks(tagFragment) {
       if (openingTag(el).includes(frag)) matchList.push(el);
     }
     matched = matchList.length;
-    // 仅取最外层匹配元素，避免嵌套重复遍历（链接按 href 去重）
     const matchSet = new Set(matchList);
     const roots = matchList.filter(el => {
       let p = el.parentElement;
@@ -325,7 +322,6 @@ async function fetchLinks(tagFragment = '') {
     toast('请先选择标签页');
     return;
   }
-  // 防御：事件处理器可能传入 MouseEvent 等非字符串参数，统一归一化
   tagFragment = typeof tagFragment === 'string' ? tagFragment.trim() : '';
   setBusy(true);
   try {
@@ -341,13 +337,13 @@ async function fetchLinks(tagFragment = '') {
     state.checked = new Set(state.links.map(l => l.href));
     await ensureOpenedCache();
     renderLinks();
-    updateFetchedBanner();
     if (state.links.length === 0) {
       toast(tagFragment ? '没有匹配到标签或标签内无链接' : '该页面没有可提取的链接');
     } else {
+      const skip = state.links.filter(l => isOpened(l.href)).length;
       toast(tagFragment
-        ? `已在 ${state.matched} 个标签中找到 ${state.links.length} 个链接`
-        : `已获取 ${state.links.length} 个链接`);
+        ? `已在 ${state.matched} 个标签中找到 ${state.links.length} 个链接${skip ? `，跳过 ${skip} 个已打开` : ''}`
+        : `已获取 ${state.links.length} 个链接${skip ? `，跳过 ${skip} 个已打开` : ''}`);
     }
   } catch (e) {
     state.links = [];
@@ -359,14 +355,27 @@ async function fetchLinks(tagFragment = '') {
 }
 
 // ============ 渲染链接列表 ============
+// 仅显示未打开过的链接；已打开的计入「已跳过」
+function getVisibleLinks() {
+  return state.links.filter(l => !isOpened(l.href));
+}
+
+function getCheckedVisibleLinks() {
+  return getVisibleLinks().filter(l => state.checked.has(l.href));
+}
+
 function renderLinks() {
   const ul = document.getElementById('linkList');
   const empty = document.getElementById('emptyHint');
   ul.innerHTML = '';
 
   const filtered = getVisibleLinks();
-  updateLayout();
-  document.getElementById('resultCount').textContent = filtered.length;
+  const foundCount = state.links.length;
+  const skipCount = foundCount - filtered.length;
+
+  document.getElementById('foundCount').textContent = foundCount;
+  document.getElementById('skipCount').textContent = skipCount;
+  document.getElementById('skipPill').hidden = skipCount <= 0;
 
   if (filtered.length === 0) {
     empty.hidden = false;
@@ -374,19 +383,18 @@ function renderLinks() {
     const s = document.getElementById('emptySub');
     if (state.links.length === 0) {
       t.textContent = '还没有提取链接';
-      s.textContent = '选择窗口与标签页后，点击「获取指定标签的链接」开始';
+      s.textContent = '选择窗口与标签页后，点击「获取全部链接」开始；或在右上角菜单使用「自定义规则」按标记提取';
     } else {
-      t.textContent = '没有匹配的链接';
-      s.textContent = '试试切换链接类型或清空过滤关键词';
+      t.textContent = '没有可打开的新链接';
+      s.textContent = '这些链接在 1 天内都已打开过，已自动跳过；可在「关于插件」中清除打开记录';
     }
   } else {
     empty.hidden = true;
   }
 
   filtered.forEach(link => {
-    const opened = isOpened(link.href);
     const li = document.createElement('li');
-    li.className = 'link-row' + (opened ? ' opened' : '');
+    li.className = 'link-row';
 
     // 复选框
     const cbWrap = document.createElement('label');
@@ -408,57 +416,53 @@ function renderLinks() {
     cbWrap.appendChild(cb);
     cbWrap.appendChild(box);
 
-    // 主区：上一行 URL，下一行标题
+    // favicon + 标题 + URL
+    const furl = faviconUrl(link.href);
+    const img = document.createElement('img');
+    img.className = 'link-favicon';
+    img.alt = '';
+    if (furl) img.src = furl; else img.style.display = 'none';
+    const fb = document.createElement('span');
+    fb.className = 'link-favicon-fb';
+    fb.innerHTML = icon('globe', 14);
+    if (!furl) fb.style.display = 'flex';
+    img.addEventListener('error', () => { img.style.display = 'none'; fb.style.display = 'flex'; });
+
     const main = document.createElement('div');
     main.className = 'link-main';
 
-    const line = document.createElement('div');
-    line.className = 'link-line';
-    const urlEl = document.createElement('a');
+    const titleEl = document.createElement('div');
+    titleEl.className = 'link-title';
+    titleEl.textContent = link.text || link.href;
+    titleEl.title = link.text || link.href;
+
+    const urlEl = document.createElement('div');
     urlEl.className = 'link-url';
     urlEl.textContent = link.href;
-    urlEl.href = link.href;
-    urlEl.target = '_blank';
-    urlEl.rel = 'noreferrer';
     urlEl.title = link.href;
-    line.appendChild(urlEl);
-    if (opened) {
-      const tag = document.createElement('span');
-      tag.className = 'link-tag';
-      tag.textContent = '已打开';
-      line.appendChild(tag);
-    }
-    main.appendChild(line);
 
-    if (link.text) {
-      const textEl = document.createElement('div');
-      textEl.className = 'link-text';
-      textEl.textContent = link.text;
-      textEl.title = link.text;
-      main.appendChild(textEl);
-    }
+    main.appendChild(titleEl);
+    main.appendChild(urlEl);
 
-    // 右侧：竖向分隔线 + 外链打开图标
+    // 右侧：外链打开
     const actions = document.createElement('div');
     actions.className = 'row-actions';
-    const sep = document.createElement('span');
-    sep.className = 'row-sep';
     const openBtn = document.createElement('button');
     openBtn.className = 'icon-btn row-open';
     openBtn.type = 'button';
     openBtn.title = '在新标签页打开';
     openBtn.innerHTML = icon('external', 16);
     openBtn.addEventListener('click', e => { e.stopPropagation(); openOne(link.href); });
-    actions.appendChild(sep);
     actions.appendChild(openBtn);
 
     li.appendChild(cbWrap);
+    li.appendChild(img);
+    li.appendChild(fb);
     li.appendChild(main);
     li.appendChild(actions);
 
-    // 点击行切换勾选（点链接 / 打开按钮除外）
     li.addEventListener('click', e => {
-      if (e.target.closest('.row-open') || e.target.closest('.link-url')) return;
+      if (e.target.closest('.row-open')) return;
       cb.checked = !cb.checked;
       cb.dispatchEvent(new Event('change'));
     });
@@ -470,43 +474,14 @@ function renderLinks() {
   updateCounts();
 }
 
-// ============ 过滤 / 类型 ============
-function getKeyword() {
-  return document.getElementById('filterInput').value.trim().toLowerCase();
-}
-
-function getType() {
-  return document.getElementById('linkTypeSelect').value;
-}
-
-function typeLabel() {
-  const t = getType();
-  if (t === 'view') return '仅详情页';
-  if (t === 'magnet') return '仅磁力/种子';
-  return '全部链接';
-}
-
-function matchesType(link) {
-  const type = getType();
-  const href = link.href.toLowerCase();
-  if (type === 'view') return href.includes('/view/');
-  if (type === 'magnet') return href.startsWith('magnet:') || href.includes('.torrent');
-  return true;
-}
-
-function getVisibleLinks() {
-  const kw = getKeyword();
-  return state.links.filter(l => {
-    if (!matchesType(l)) return false;
-    if (kw && !(l.href.toLowerCase().includes(kw) || (l.text || '').toLowerCase().includes(kw))) {
-      return false;
+function faviconUrl(href) {
+  try {
+    const u = new URL(href);
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      return 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(u.hostname);
     }
-    return true;
-  });
-}
-
-function getCheckedVisibleLinks() {
-  return getVisibleLinks().filter(l => state.checked.has(l.href));
+  } catch (e) { /* ignore */ }
+  return '';
 }
 
 function onSelectAll(e) {
@@ -539,12 +514,6 @@ async function copyAll() {
   toast(`已复制 ${items.length} 个链接`);
 }
 
-async function copyOne(href) {
-  try { await navigator.clipboard.writeText(href); }
-  catch { fallbackCopy(href); }
-  toast('已复制链接');
-}
-
 function fallbackCopy(text) {
   const ta = document.createElement('textarea');
   ta.value = text;
@@ -562,7 +531,6 @@ async function openOne(href) {
     await chrome.tabs.create({ windowId: state.selectedWindowId, url: href, active: false });
     await markOpened([href]);
     renderLinks();
-    updateFetchedBanner();
   } catch (e) {
     toast('打开失败：' + (e.message || e));
   }
@@ -605,7 +573,6 @@ async function openAll(newWindow) {
     }
     await markOpened(toOpen);
     renderLinks();
-    updateFetchedBanner();
     toast(`已在${newWindow ? '新' : '当前'}窗口打开 ${toOpen.length} 个链接${skipped.length ? `，跳过 ${skipped.length} 个已打开` : ''}`);
   } catch (e) {
     toast('打开失败：' + (e.message || e));
@@ -650,9 +617,7 @@ async function markOpened(urls) {
 async function clearCache() {
   state.opened = {};
   try { await chrome.storage.local.remove(CACHE_KEY); } catch (e) { /* ignore */ }
-  document.getElementById('gearMenu').hidden = true;
   renderLinks();
-  updateFetchedBanner();
   toast('已清除打开记录');
 }
 
