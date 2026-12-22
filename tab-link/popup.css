@@ -53,13 +53,25 @@ html, body {
 }
 
 .app {
-  width: 400px;
+  width: 380px;
   height: 600px;
   max-height: 600px;
   display: flex;
   flex-direction: column;
   gap: 9px;
   padding: 10px;
+}
+
+/* 停靠模式：填满侧边栏 / 停靠窗口的宽高；默认弹窗保持 400x600 */
+html.view-sidepanel,
+html.view-window { height: 100%; }
+html.view-sidepanel body,
+html.view-window body { height: 100%; }
+html.view-sidepanel .app,
+html.view-window .app {
+  width: 100%;
+  height: 100%;
+  max-height: none;
 }
 
 /* ---------- 头部 ---------- */

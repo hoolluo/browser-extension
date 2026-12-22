@@ -13,21 +13,38 @@ async function getMode() {
 }
 
 // popup 模式：让系统直接弹默认 popup（此时 onClicked 不会触发）
-// 其余模式：清空 popup，点击交给 onClicked 自行打开侧边栏 / 窗口
+// sidepanel 模式：清空 popup，并让点图标直接打开侧边栏（Chrome 处理手势，最稳）
+// leftwindow 模式：清空 popup，点击交给 onClicked 自行创建贴边窗口
 async function applyMode(mode) {
   try {
     await chrome.action.setPopup({ popup: mode === 'popup' ? 'popup.html' : '' });
+    if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
+      await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: mode === 'sidepanel' });
+    }
   } catch (e) {
-    console.error('applyMode setPopup failed', e);
+    console.error('applyMode failed', e);
+  }
+}
+
+// 侧边栏统一带 ?mode=sidepanel，使页面识别视图形态（宽高填满）
+async function ensureSidePanelPath() {
+  try {
+    if (chrome.sidePanel && chrome.sidePanel.setOptions) {
+      await chrome.sidePanel.setOptions({ path: 'popup.html?mode=sidepanel' });
+    }
+  } catch (e) {
+    console.error('ensureSidePanelPath failed', e);
   }
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
+  await ensureSidePanelPath();
   await applyMode(await getMode());
 });
 
 // 浏览器重启后重新应用，避免 setPopup 状态丢失
 chrome.runtime.onStartup.addListener(async () => {
+  await ensureSidePanelPath();
   await applyMode(await getMode());
 });
 

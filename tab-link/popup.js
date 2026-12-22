@@ -1,5 +1,16 @@
 'use strict';
 
+// 视图形态标记：mode=sidepanel（右侧停靠）/ mode=window（左侧停靠）；无参数=默认弹窗
+// 必须在文件最顶部立即执行，确保停靠模式样式在首次绘制前生效（无闪烁）
+// 注意：MV3 的 CSP 禁止内联脚本，此逻辑必须放在外部 .js 中，不能写进 popup.html
+(function () {
+  try {
+    var m = new URLSearchParams(location.search).get('mode');
+    if (m === 'sidepanel') document.documentElement.classList.add('view-sidepanel');
+    else if (m === 'window') document.documentElement.classList.add('view-window');
+  } catch (e) {}
+})();
+
 // 已打开链接的缓存：保留 1 天（24 小时）
 const CACHE_KEY = 'openedLinksCache';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -69,9 +80,60 @@ async function setDisplayMode(mode) {
     await chrome.storage.local.set({ [MODE_KEY]: mode });
   } catch (e) { /* ignore */ }
   renderDisplayMode();
+  // 通知后台：之后点工具栏图标按新模式打开
   try {
     chrome.runtime.sendMessage({ type: 'displayModeChanged', mode });
   } catch (e) { /* ignore */ }
+  // 当前点击就是用户手势，立即打开对应形态（点了立刻有反应）
+  openDisplayModeNow(mode);
+}
+
+// 立即打开指定形态（在 popup 点击手势内调用，避免经 sendMessage 丢手势）
+function openDisplayModeNow(mode) {
+  try {
+    if (mode === 'sidepanel') {
+      chrome.windows.getCurrent(w => {
+        if (w && w.id != null) {
+          try { chrome.sidePanel.open({ windowId: w.id }); } catch (e) { console.error(e); }
+        }
+        window.close();
+      });
+    } else if (mode === 'leftwindow') {
+      const DOCK_W = 400;
+      chrome.windows.getCurrent(browserWin => {
+        if (!browserWin) { window.close(); return; }
+        // 记录原窗口边界，停靠窗口关闭时据此恢复
+        const restore = {
+          id: browserWin.id,
+          state: browserWin.state,
+          left: browserWin.left, top: browserWin.top,
+          width: browserWin.width, height: browserWin.height
+        };
+        try { chrome.storage.local.set({ leftDockRestore: restore }); } catch (e) {}
+        // 创建贴左、占满高度的停靠窗口
+        chrome.windows.create({
+          url: 'popup.html?mode=window',
+          type: 'popup',
+          left: 0,
+          top: 0,
+          width: DOCK_W,
+          height: Math.round(window.screen.availHeight),
+          focused: true,
+        }, () => {
+          // 给停靠窗口让位：当前浏览器窗口右移并缩窄（先取消最大化）
+          const newLeft = (browserWin.left || 0) + DOCK_W;
+          const newWidth = Math.max((browserWin.width || 800) - DOCK_W, 400);
+          chrome.windows.update(browserWin.id, { state: 'normal' }, () => {
+            chrome.windows.update(browserWin.id, { left: newLeft, width: newWidth });
+          });
+          window.close();
+        });
+      });
+    }
+    // popup 模式：保持当前弹窗即可
+  } catch (e) {
+    console.error('openDisplayModeNow failed', e);
+  }
 }
 
 // 左侧停靠：以独立窗口打开（?mode=window）时，把自身定位到屏幕左边缘并占满高度
@@ -87,6 +149,26 @@ function applyWindowMode() {
         width: 400,
         height: Math.round(window.screen.availHeight)
       });
+    });
+    // 关闭停靠窗口时，恢复被让位的浏览器窗口
+    let restoreInfo = null;
+    try {
+      chrome.storage.local.get('leftDockRestore', data => {
+        restoreInfo = data.leftDockRestore || null;
+      });
+    } catch (e) {}
+    window.addEventListener('beforeunload', () => {
+      if (!restoreInfo) return;
+      try {
+        chrome.storage.local.remove('leftDockRestore');
+        chrome.windows.update(restoreInfo.id, {
+          state: restoreInfo.state || 'normal',
+          left: restoreInfo.left,
+          top: restoreInfo.top,
+          width: restoreInfo.width,
+          height: restoreInfo.height
+        });
+      } catch (e) {}
     });
   } catch (e) { /* ignore */ }
 }
