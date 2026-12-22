@@ -539,6 +539,26 @@ html, body {
 .menu-item:hover .menu-item-title { color: var(--primary); }
 .menu-item-desc { font-size: 11px; color: var(--muted-2); }
 
+/* 显示模式分组 */
+.menu-section { display: flex; flex-direction: column; }
+.menu-section-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-2);
+  padding: 5px 10px 2px;
+  letter-spacing: 0.3px;
+}
+.menu-check {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.menu-check[hidden] { display: none !important; }
+.menu-item.is-active { background: var(--primary-light); }
+.menu-item.is-active .menu-item-title { color: var(--primary); }
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed;

@@ -41,10 +41,61 @@ function escapeHtml(s) {
   }[c]));
 }
 
+// ============ 显示模式 ============
+const MODE_KEY = 'displayMode';
+const DEFAULT_MODE = 'popup';
+
+async function getDisplayMode() {
+  try {
+    const data = await chrome.storage.local.get(MODE_KEY);
+    return data[MODE_KEY] || DEFAULT_MODE;
+  } catch (e) {
+    return DEFAULT_MODE;
+  }
+}
+
+async function renderDisplayMode() {
+  const mode = await getDisplayMode();
+  document.querySelectorAll('.mode-item').forEach(btn => {
+    const active = btn.dataset.mode === mode;
+    const check = btn.querySelector('.menu-check');
+    if (check) check.hidden = !active;
+    btn.classList.toggle('is-active', active);
+  });
+}
+
+async function setDisplayMode(mode) {
+  try {
+    await chrome.storage.local.set({ [MODE_KEY]: mode });
+  } catch (e) { /* ignore */ }
+  renderDisplayMode();
+  try {
+    chrome.runtime.sendMessage({ type: 'displayModeChanged', mode });
+  } catch (e) { /* ignore */ }
+}
+
+// 左侧停靠：以独立窗口打开（?mode=window）时，把自身定位到屏幕左边缘并占满高度
+function applyWindowMode() {
+  try {
+    if (new URLSearchParams(location.search).get('mode') !== 'window') return;
+    if (!chrome.windows || typeof chrome.windows.getCurrent !== 'function') return;
+    chrome.windows.getCurrent(w => {
+      if (!w) return;
+      chrome.windows.update(w.id, {
+        left: 0,
+        top: 0,
+        width: 400,
+        height: Math.round(window.screen.availHeight)
+      });
+    });
+  } catch (e) { /* ignore */ }
+}
+
 // ============ 初始化 ============
 document.addEventListener('DOMContentLoaded', init);
 
 async function init() {
+  applyWindowMode();
   setupDropdowns();
   bindEvents();
   await ensureOpenedCache();
@@ -69,6 +120,16 @@ function bindEvents() {
   });
   document.addEventListener('click', e => {
     if (!e.target.closest('.gear-wrap')) menu.hidden = true;
+  });
+
+  // 显示模式切换
+  renderDisplayMode();
+  document.querySelectorAll('.mode-item').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      setDisplayMode(btn.dataset.mode);
+      menu.hidden = true;
+    });
   });
 
   // 自定义规则（齿轮菜单入口 + 模态框）
