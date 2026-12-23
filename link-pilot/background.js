@@ -78,3 +78,23 @@ chrome.action.onClicked.addListener(async (tab) => {
     console.error('open action UI failed', e);
   }
 });
+
+// 停靠窗口关闭时，恢复被让位的浏览器窗口
+// （放在 background，页面 beforeunload 里的异步 chrome 调用在卸载时会被丢弃）
+chrome.windows.onRemoved.addListener(async (windowId) => {
+  try {
+    const data = await chrome.storage.local.get('leftDockRestore');
+    const r = data && data.leftDockRestore;
+    if (!r || r.dockWinId !== windowId) return;
+    await chrome.storage.local.remove('leftDockRestore');
+    await chrome.windows.update(r.id, { state: 'normal' });
+    await chrome.windows.update(r.id, {
+      left: r.left, top: r.top, width: r.width, height: r.height
+    });
+    if (r.state === 'maximized' || r.state === 'fullscreen') {
+      await chrome.windows.update(r.id, { state: r.state });
+    }
+  } catch (e) {
+    console.error('restore browser window failed', e);
+  }
+});

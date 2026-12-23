@@ -3,8 +3,9 @@
 
 <head>
     <meta charset="utf-8">
-    <title>批量网页文本提取器</title>
+    <title>TextPilot</title>
     <link rel="stylesheet" href="css/popup.css">
+    <script src="mode.js"></script>
 </head>
 
 <body>
@@ -18,10 +19,30 @@
         <header class="app-header">
             <div class="app-icon" aria-hidden="true"><img src="icons/icon128.svg" alt=""></div>
             <div class="app-title">
-                <h1>批量网页文本提取器</h1>
-                <p>提取网页可见文本内容</p>
+                <h1>TextPilot</h1>
+                <p>批量提取网页文本，轻松收集与整理信息</p>
             </div>
             <div class="icon-btns">
+                <div class="mode-wrap">
+                    <button class="icon-btn" id="modeBtn" title="显示模式" aria-label="显示模式">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
+                    </button>
+                    <div id="modeMenu" class="mode-menu" hidden>
+                        <div class="mode-menu-title">显示模式</div>
+                        <button class="mode-item" data-mode="popup" type="button">
+                            <span>默认弹窗</span>
+                            <span class="mode-check" aria-hidden="true"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+                        </button>
+                        <button class="mode-item" data-mode="sidepanel" type="button">
+                            <span>右侧停靠</span>
+                            <span class="mode-check" aria-hidden="true"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+                        </button>
+                        <button class="mode-item" data-mode="leftwindow" type="button">
+                            <span>左侧停靠</span>
+                            <span class="mode-check" aria-hidden="true"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+                        </button>
+                    </div>
+                </div>
                 <button class="icon-btn" id="settingsBtn" title="扩展设置" aria-label="设置">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                 </button>
@@ -255,7 +276,7 @@
         <header class="app-header">
             <div class="app-icon" aria-hidden="true"><img src="icons/icon128.svg" alt=""></div>
             <div class="app-title">
-                <h1>批量网页文本提取器</h1>
+                <h1>TextPilot</h1>
                 <p>正在提取...</p>
             </div>
         </header>
@@ -297,7 +318,7 @@
         <header class="app-header">
             <div class="app-icon" aria-hidden="true"><img src="icons/icon128.svg" alt=""></div>
             <div class="app-title">
-                <h1>批量网页文本提取器</h1>
+                <h1>TextPilot</h1>
                 <p>任务完成</p>
             </div>
         </header>

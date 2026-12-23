@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="light" />
     <title>AssetFlow</title>
     <link rel="stylesheet" href="popup.css" />
+    <script src="mode.js"></script>
 </head>
 
 <body>
@@ -232,6 +233,14 @@
                 </button>
             </div>
             <div class="sheet-body settings-body">
+                <div class="setting-row">
+                    <span class="setting-label">显示模式</span>
+                    <select class="select" id="setting-display-mode">
+                        <option value="popup">默认弹窗</option>
+                        <option value="sidepanel">右侧停靠</option>
+                        <option value="leftwindow">左侧停靠</option>
+                    </select>
+                </div>
                 <div class="setting-row">
                     <span class="setting-label">记住版本号</span>
                     <button class="switch" id="switch-remember" role="switch" aria-checked="true" aria-label="记住版本号"></button>

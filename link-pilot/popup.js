@@ -88,87 +88,135 @@ async function setDisplayMode(mode) {
   openDisplayModeNow(mode);
 }
 
-// 立即打开指定形态（在 popup 点击手势内调用，避免经 sendMessage 丢手势）
-function openDisplayModeNow(mode) {
+// 取真正的浏览器主窗口
+// 注意：getLastFocused 的 windowTypes 参数在 Chrome 116+ 已废弃被忽略，
+// 会返回最近聚焦的停靠窗口自身（popup 类型），必须用 getAll 过滤 type==='normal'
+function withActiveBrowserWindow(cb) {
   try {
-    if (mode === 'sidepanel') {
-      chrome.windows.getCurrent(w => {
-        if (w && w.id != null) {
-          try { chrome.sidePanel.open({ windowId: w.id }); } catch (e) { console.error(e); }
+    chrome.windows.getAll({ windowTypes: ['normal'] }, wins => {
+      const list = (wins || []).filter(w => w.type === 'normal');
+      if (!list.length) return cb(null);
+      cb(list.find(w => w.focused) || list[0]);
+    });
+  } catch (e) { cb(null); }
+}
+
+// 当前页面所处的视图形态（由顶部注入的 html class 判断）
+function currentViewMode() {
+  const c = document.documentElement.classList;
+  if (c.contains('view-sidepanel')) return 'sidepanel';
+  if (c.contains('view-window')) return 'leftwindow';
+  return 'popup';
+}
+
+// 关闭当前已打开的视图形态（切换前/后调用，避免新旧形态并存）
+function closeCurrentView() {
+  const from = currentViewMode();
+  try {
+    if (from === 'sidepanel') {
+      withActiveBrowserWindow(bw => {
+        if (bw && chrome.sidePanel && chrome.sidePanel.close) {
+          chrome.sidePanel.close({ windowId: bw.id });
         }
-        window.close();
       });
-    } else if (mode === 'leftwindow') {
-      const DOCK_W = 400;
-      chrome.windows.getCurrent(browserWin => {
-        if (!browserWin) { window.close(); return; }
-        // 记录原窗口边界，停靠窗口关闭时据此恢复
-        const restore = {
-          id: browserWin.id,
-          state: browserWin.state,
-          left: browserWin.left, top: browserWin.top,
-          width: browserWin.width, height: browserWin.height
-        };
-        try { chrome.storage.local.set({ leftDockRestore: restore }); } catch (e) {}
-        // 创建贴左、占满高度的停靠窗口
-        chrome.windows.create({
-          url: 'popup.html?mode=window',
-          type: 'popup',
-          left: 0,
-          top: 0,
-          width: DOCK_W,
-          height: Math.round(window.screen.availHeight),
-          focused: true,
-        }, () => {
-          // 给停靠窗口让位：当前浏览器窗口右移并缩窄（先取消最大化）
-          const newLeft = (browserWin.left || 0) + DOCK_W;
-          const newWidth = Math.max((browserWin.width || 800) - DOCK_W, 400);
-          chrome.windows.update(browserWin.id, { state: 'normal' }, () => {
-            chrome.windows.update(browserWin.id, { left: newLeft, width: newWidth });
-          });
-          window.close();
-        });
-      });
+    } else if (from === 'leftwindow' || from === 'popup') {
+      // 独立窗口与默认弹窗都可以 window.close()
+      window.close();
     }
-    // popup 模式：保持当前弹窗即可
+  } catch (e) { console.error('closeCurrentView failed', e); }
+}
+
+// 立即打开指定形态（在点击手势内调用，避免经 sendMessage 丢手势）
+function openDisplayModeNow(mode) {
+  const from = currentViewMode();
+  if (from === mode) return; // 同模式无需操作
+  try {
+    if (mode === 'popup') {
+      // 只关闭当前停靠形态；浏览器窗口恢复由 background 监听窗口关闭统一处理
+      closeCurrentView();
+      return;
+    }
+    if (mode === 'sidepanel') {
+      withActiveBrowserWindow(bw => {
+        if (bw && chrome.sidePanel && chrome.sidePanel.open) {
+          try { chrome.sidePanel.open({ windowId: bw.id }); } catch (e) { console.error(e); }
+        }
+        closeCurrentView();
+      });
+      return;
+    }
+    if (mode === 'leftwindow') {
+      const DOCK_W = 400;
+      // 创建停靠窗口；让位与恢复由新窗口加载时的 applyWindowMode 统一处理
+      chrome.windows.create({
+        url: 'popup.html?mode=window',
+        type: 'popup',
+        left: 0,
+        top: 0,
+        width: DOCK_W,
+        height: Math.round(window.screen.availHeight),
+        focused: true,
+      }, () => closeCurrentView());
+    }
   } catch (e) {
     console.error('openDisplayModeNow failed', e);
   }
 }
 
-// 左侧停靠：以独立窗口打开（?mode=window）时，把自身定位到屏幕左边缘并占满高度
+// 左侧停靠：独立窗口加载时，把自身贴到屏幕左边缘，并给浏览器窗口让位；
+// 关闭时由 background 监听 windows.onRemoved 恢复浏览器窗口（页面卸载时异步调用不可靠）
 function applyWindowMode() {
   try {
     if (new URLSearchParams(location.search).get('mode') !== 'window') return;
     if (!chrome.windows || typeof chrome.windows.getCurrent !== 'function') return;
-    chrome.windows.getCurrent(w => {
-      if (!w) return;
-      chrome.windows.update(w.id, {
+    const DOCK_W = 400;
+    chrome.windows.getCurrent(self => {
+      if (!self) return;
+      // 1) 自身贴左、占满高度
+      chrome.windows.update(self.id, {
         left: 0,
         top: 0,
-        width: 400,
+        width: DOCK_W,
         height: Math.round(window.screen.availHeight)
       });
-    });
-    // 关闭停靠窗口时，恢复被让位的浏览器窗口
-    let restoreInfo = null;
-    try {
-      chrome.storage.local.get('leftDockRestore', data => {
-        restoreInfo = data.leftDockRestore || null;
+      // 2) 给浏览器窗口让位
+      withActiveBrowserWindow(bw => {
+        if (!bw || bw.id === self.id) return;
+        (async () => {
+          let prev = null;
+          try {
+            const data = await chrome.storage.local.get('leftDockRestore');
+            prev = data && data.leftDockRestore;
+          } catch (e) { /* ignore */ }
+          if (prev && prev.dockWinId === self.id) return; // 本停靠窗口刷新，已让位过，跳过
+          // 最大化/最小化时先还原，拿到 normal 状态下的真实边界再记录
+          const dockWith = (win) => {
+            const restore = {
+              dockWinId: self.id,
+              id: win.id,
+              state: win.state,
+              left: win.left, top: win.top,
+              width: win.width, height: win.height
+            };
+            try { chrome.storage.local.set({ leftDockRestore: restore }); } catch (e) {}
+            const newLeft = (win.left || 0) + DOCK_W;
+            const newWidth = Math.max((win.width || 800) - DOCK_W, 400);
+            if (win.state !== 'normal') {
+              chrome.windows.update(win.id, { state: 'normal' }, () => {
+                chrome.windows.get(win.id, cur => {
+                  chrome.windows.update(win.id, {
+                    left: (cur && cur.left != null ? cur.left : win.left || 0) + DOCK_W,
+                    width: Math.max((cur && cur.width || win.width || 800) - DOCK_W, 400)
+                  });
+                });
+              });
+            } else {
+              chrome.windows.update(win.id, { left: newLeft, width: newWidth });
+            }
+          };
+          dockWith(bw);
+        })();
       });
-    } catch (e) {}
-    window.addEventListener('beforeunload', () => {
-      if (!restoreInfo) return;
-      try {
-        chrome.storage.local.remove('leftDockRestore');
-        chrome.windows.update(restoreInfo.id, {
-          state: restoreInfo.state || 'normal',
-          left: restoreInfo.left,
-          top: restoreInfo.top,
-          width: restoreInfo.width,
-          height: restoreInfo.height
-        });
-      } catch (e) {}
     });
   } catch (e) { /* ignore */ }
 }

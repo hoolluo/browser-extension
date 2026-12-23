@@ -183,6 +183,7 @@ const els = {
   historyEmpty: document.getElementById('history-empty'),
   btnClearHistory: document.getElementById('btn-clear-history'),
   switchRemember: document.getElementById('switch-remember'),
+  settingDisplayMode: document.getElementById('setting-display-mode'),
   switchAutocopy: document.getElementById('switch-autocopy'),
   settingLimit: document.getElementById('setting-limit'),
   settingCdn: document.getElementById('setting-cdn'),
@@ -681,6 +682,151 @@ function saveCustomResource() {
   toast('已保存并应用自定义资源');
 }
 
+/* ---------- 显示模式（默认弹窗 / 右侧停靠 / 左侧停靠） ---------- */
+
+function normalizeDisplayMode(mode) {
+  return (mode === 'sidepanel' || mode === 'leftwindow') ? mode : 'popup';
+}
+
+// 当前页面所处的视图形态（由 mode.js 注入的 html class 判断）
+function currentViewMode() {
+  const c = document.documentElement.classList;
+  if (c.contains('view-sidepanel')) return 'sidepanel';
+  if (c.contains('view-window')) return 'leftwindow';
+  return 'popup';
+}
+
+// 取真正的浏览器主窗口
+// 注意：getLastFocused 的 windowTypes 参数在 Chrome 116+ 已废弃被忽略，
+// 会返回最近聚焦的停靠窗口自身（popup 类型），必须用 getAll 过滤 type==='normal'
+function withActiveBrowserWindow(cb) {
+  try {
+    chrome.windows.getAll({ windowTypes: ['normal'] }, (wins) => {
+      const list = (wins || []).filter((w) => w.type === 'normal');
+      if (!list.length) return cb(null);
+      cb(list.find((w) => w.focused) || list[0]);
+    });
+  } catch (e) { cb(null); }
+}
+
+// 关闭当前已打开的视图形态（切换时避免新旧形态并存）
+function closeCurrentView() {
+  const from = currentViewMode();
+  try {
+    if (from === 'sidepanel') {
+      withActiveBrowserWindow((bw) => {
+        if (bw && chrome.sidePanel && chrome.sidePanel.close) {
+          chrome.sidePanel.close({ windowId: bw.id });
+        }
+      });
+    } else if (from === 'leftwindow' || from === 'popup') {
+      window.close();
+    }
+  } catch (e) { console.error('closeCurrentView failed', e); }
+}
+
+// 立即打开指定形态（在点击手势内调用）
+function openDisplayModeNow(mode) {
+  const from = currentViewMode();
+  if (from === mode) return; // 同模式无需操作
+  try {
+    if (mode === 'popup') {
+      closeCurrentView();
+      return;
+    }
+    if (mode === 'sidepanel') {
+      withActiveBrowserWindow((bw) => {
+        if (bw && chrome.sidePanel && chrome.sidePanel.open) {
+          try { chrome.sidePanel.open({ windowId: bw.id }); } catch (e) { console.error(e); }
+        }
+        closeCurrentView();
+      });
+      return;
+    }
+    if (mode === 'leftwindow') {
+      const DOCK_W = 400;
+      // 创建停靠窗口；让位与恢复由新窗口加载时的 applyWindowMode 统一处理
+      chrome.windows.create({
+        url: 'popup.html?mode=window',
+        type: 'popup',
+        left: 0,
+        top: 0,
+        width: DOCK_W,
+        height: Math.round(window.screen.availHeight),
+        focused: true,
+      }, () => closeCurrentView());
+    }
+  } catch (e) {
+    console.error('openDisplayModeNow failed', e);
+  }
+}
+
+async function applyDisplayMode(mode) {
+  const value = normalizeDisplayMode(mode);
+  openDisplayModeNow(value);
+  try { await store.set({ displayMode: value }); } catch (e) {}
+  try {
+    const sent = chrome.runtime.sendMessage({ type: 'displayModeChanged', mode: value });
+    if (sent && sent.catch) sent.catch(() => {});
+  } catch (e) {}
+  if (value === 'popup' && currentViewMode() === 'sidepanel') {
+    toast('已切换为弹窗模式，点击工具栏图标即可弹出');
+  }
+}
+
+// 左侧停靠：独立窗口加载时，把自身贴到屏幕左边缘，并给浏览器窗口让位；
+// 关闭时由 background 监听 windows.onRemoved 恢复浏览器窗口
+function applyWindowMode() {
+  try {
+    if (new URLSearchParams(location.search).get('mode') !== 'window') return;
+    if (!chrome.windows || typeof chrome.windows.getCurrent !== 'function') return;
+    const DOCK_W = 400;
+    chrome.windows.getCurrent((self) => {
+      if (!self) return;
+      // 1) 自身贴左、占满高度
+      chrome.windows.update(self.id, {
+        left: 0,
+        top: 0,
+        width: DOCK_W,
+        height: Math.round(window.screen.availHeight)
+      });
+      // 2) 给浏览器窗口让位
+      withActiveBrowserWindow((bw) => {
+        if (!bw || bw.id === self.id) return;
+        chrome.storage.local.get('leftDockRestore', (data) => {
+          const prev = data && data.leftDockRestore;
+          if (prev && prev.dockWinId === self.id) return; // 本停靠窗口刷新，已让位过，跳过
+          const dockWith = (win) => {
+            const restore = {
+              dockWinId: self.id,
+              id: win.id,
+              state: win.state,
+              left: win.left, top: win.top,
+              width: win.width, height: win.height
+            };
+            try { chrome.storage.local.set({ leftDockRestore: restore }); } catch (e) {}
+            const newLeft = (win.left || 0) + DOCK_W;
+            const newWidth = Math.max((win.width || 800) - DOCK_W, 400);
+            if (win.state !== 'normal') {
+              chrome.windows.update(win.id, { state: 'normal' }, () => {
+                chrome.windows.get(win.id, (cur) => {
+                  chrome.windows.update(win.id, {
+                    left: (cur && cur.left != null ? cur.left : win.left || 0) + DOCK_W,
+                    width: Math.max((cur && cur.width || win.width || 800) - DOCK_W, 400)
+                  });
+                });
+              });
+            } else {
+              chrome.windows.update(win.id, { left: newLeft, width: newWidth });
+            }
+          };
+          dockWith(bw);
+        });
+      });
+    });
+  } catch (e) { /* ignore */ }
+}
+
 /* ---------- 设置 ---------- */
 
 function openSettingsPanel() {
@@ -959,6 +1105,9 @@ function bindEvents() {
     state.settingsDraft.rememberVersion = !state.settingsDraft.rememberVersion;
     syncSettingsUI();
   });
+  els.settingDisplayMode.addEventListener('change', () => {
+    applyDisplayMode(els.settingDisplayMode.value);
+  });
   els.switchAutocopy.addEventListener('click', () => {
     state.settingsDraft.autoCopy = !state.settingsDraft.autoCopy;
     syncSettingsUI();
@@ -1037,6 +1186,12 @@ async function init() {
 
   renderChips();
   renderHistoryPanel();
+
+  applyWindowMode();
+
+  const modeData = await store.get(['displayMode']);
+  els.settingDisplayMode.value = normalizeDisplayMode(modeData.displayMode);
+
   bindEvents();
 }
 

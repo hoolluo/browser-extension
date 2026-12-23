@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Tab Link 批量提取与打开",
+  "name": "LinkPilot 链接助手",
   "version": "1.0.0",
-  "description": "选择浏览器窗口与标签页，提取页面中的链接，一键复制或批量打开；已打开过的链接（缓存 1 天）自动跳过。",
+  "description": "让链接提取、管理与批量打开更加简单高效",
   "permissions": [
     "tabs",
     "scripting",
@@ -25,7 +25,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "文本提取器",
+    "default_title": "链接助手",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

@@ -1042,3 +1042,22 @@ label {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+
+/* ---------- 显示模式：停靠（侧边栏 / 左侧停靠窗口）填满宽高；默认弹窗保持 400 / 600 ---------- */
+html.view-sidepanel,
+html.view-sidepanel body,
+html.view-window,
+html.view-window body {
+  height: 100%;
+}
+
+html.view-sidepanel body,
+html.view-window body {
+  width: 100%;
+}
+
+html.view-sidepanel .page,
+html.view-window .page {
+  height: 100vh;
+  max-height: none;
+}
